@@ -7,21 +7,25 @@
 
 MODEL=Meta-Llama-3.1-70B-Instruct
 MODELPATH=/mnt/user-ssd/your_user/rabitq/models/Llama-3.1-70B-Instruct  # Adjust to your local path
-
-OUTPUT_DIR=results_longbench/$MODEL
-
-# Use HF load_dataset. Modify this if you want to use local data set.
-DATASET_PATH="./LongBench/data/data"
-
-CONFIG_PATH=LongBench/config/
-
-mkdir -p $OUTPUT_DIR
+BENCHMARK_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_DIR="$(cd "${BENCHMARK_DIR}/.." && pwd)"
 
 algo_cfg_path=$1
 if [ -z "$algo_cfg_path" ]; then
     echo "Usage: CUDA_VISIBLE_DEVICES=0,1 bash scripts/run_longbench_70b.sh <algo_config_path>"
     exit 1
 fi
+
+algo_name=$(basename "$algo_cfg_path" .json)
+METHOD=${METHOD:-$algo_name}
+OUTPUT_DIR="${PROJECT_DIR}/benchmark_out/LongBench/$MODEL/$METHOD"
+
+# Use HF load_dataset. Modify this if you want to use local data set.
+DATASET_PATH="./LongBench/data/data"
+
+CONFIG_PATH=LongBench/config/
+
+mkdir -p "$OUTPUT_DIR"
 
 # Whether enable LongBench-E benchmark
 enable_e=0

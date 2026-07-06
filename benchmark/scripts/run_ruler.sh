@@ -23,6 +23,8 @@ MODEL_PATH=/mnt/user-ssd/your_user/rabitq/models/Llama-3.1-8B-Instruct
 
 RULER_DIR=/mnt/user-ssd/your_user/rabitq/RULER/scripts
 BENCHMARK_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_DIR="$(cd "${BENCHMARK_DIR}/.." && pwd)"
+
 
 NUM_SAMPLES=25
 MODEL_TEMPLATE_TYPE=meta-llama3
@@ -99,7 +101,7 @@ for MAX_SEQ_LENGTH in "${SEQ_LENGTHS[@]}"; do
     echo "=============================================="
 
     # Directories
-    ROOT_DIR="${BENCHMARK_DIR}/results_ruler/${MODEL_NAME}/${algo_name}/${MAX_SEQ_LENGTH}"
+    ROOT_DIR="${PROJECT_DIR}/benchmark_out/RULER/${MODEL_NAME}/${algo_name}/${MAX_SEQ_LENGTH}"
     DATA_DIR="${ROOT_DIR}/data"
     PRED_DIR="${ROOT_DIR}/pred"
     mkdir -p "${DATA_DIR}" "${PRED_DIR}"
@@ -157,5 +159,5 @@ done
 echo ""
 echo "=============================================="
 echo "All done! Time: ${TIME}"
-echo "Results root: ${BENCHMARK_DIR}/results_ruler/${MODEL_NAME}/${algo_name}/"
+echo "Results root: ${PROJECT_DIR}/benchmark_out/RULER/${MODEL_NAME}/${algo_name}/"
 echo "=============================================="

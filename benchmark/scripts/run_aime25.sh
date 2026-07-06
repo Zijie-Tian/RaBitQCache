@@ -23,6 +23,8 @@ MODEL_NAME=Meta-Llama-3.1-8B-Instruct
 MODEL_PATH=/mnt/user-ssd/your_user/rabitq/models/Llama-3.1-8B-Instruct
 
 BENCHMARK_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_DIR="$(cd "${BENCHMARK_DIR}/.." && pwd)"
+
 DATA_DIR="${BENCHMARK_DIR}/AIME25/data"
 
 algo_cfg_path=$1
@@ -57,7 +59,7 @@ else
 fi
 
 # ======================== Step 2: Run prediction ========================
-PRED_DIR="${BENCHMARK_DIR}/results_aime25/${MODEL_NAME}/${algo_name}/${TIME}/pred"
+PRED_DIR="${PROJECT_DIR}/benchmark_out/AIME25/${MODEL_NAME}/${algo_name}/${TIME}/pred"
 mkdir -p "${PRED_DIR}"
 
 echo ""

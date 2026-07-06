@@ -1,10 +1,10 @@
 #!/bin/bash
 # Standalone evaluation for RULER predictions.
 # Usage: bash scripts/eval_ruler.sh <pred_dir>
-# Example: bash scripts/eval_ruler.sh results_ruler/Meta-Llama-3.1-8B-Instruct/rabitq_0.65/4096/pred
+# Example: bash scripts/eval_ruler.sh ../benchmark_out/RULER/Meta-Llama-3.1-8B-Instruct/rabitq_0.65/4096/pred
 #
 # Or evaluate all seq lengths for one config:
-# bash scripts/eval_ruler.sh results_ruler/Meta-Llama-3.1-8B-Instruct/rabitq_0.65
+# bash scripts/eval_ruler.sh ../benchmark_out/RULER/Meta-Llama-3.1-8B-Instruct/rabitq_0.65
 
 set -e
 

@@ -52,12 +52,20 @@ def parse_args(args=None):
     parser.add_argument("--config-path", type=str)
     parser.add_argument("--t", type=str, default="benchmark launch time")
     parser.add_argument(
+        "--max-samples",
+        type=int,
+        default=0,
+        help="Limit samples per task for smoke tests; 0 means all samples.",
+    )
+    parser.add_argument(
         "--algo-config-path",
         type=str,
         help="Algorithm config path",
     )
 
     return parser.parse_args(args)
+
+
 
 
 # This is the customized building prompt for chat models
@@ -200,12 +208,14 @@ def get_pred(
                     tokenizer.encode("\n", add_special_tokens=False)[-1],
                 ],
             )[0]
+            generated_content = output[input.input_ids.shape[-1]:].tolist()
         else:
             with torch.no_grad():
                 output = model(
                     input_ids=input.input_ids,
                     past_key_values=None,
                     use_cache=True,
+                    num_logits_to_keep=1,
                 )
                 past_key_values = output.past_key_values
                 for input_id in q_input.input_ids[0]:
@@ -213,6 +223,7 @@ def get_pred(
                         input_ids=input_id.unsqueeze(0).unsqueeze(0),
                         past_key_values=past_key_values,
                         use_cache=True,
+                        num_logits_to_keep=1,
                     )
                     past_key_values = output.past_key_values
 
@@ -223,6 +234,7 @@ def get_pred(
                         input_ids=pred_token_idx,
                         past_key_values=past_key_values,
                         use_cache=True,
+                        num_logits_to_keep=1,
                     )
 
                     past_key_values = outputs.past_key_values
@@ -351,6 +363,9 @@ if __name__ == "__main__":
                 data = load_dataset(
                     "json", data_files=f"{local_data_set}/{dataset}.jsonl", split="train"
                 )
+        if args.max_samples > 0:
+            data = data.select(range(min(args.max_samples, len(data))))
+
 
         # Create output.jsonl file name
         dataset_prefix = dataset.split("-")[0]
@@ -372,16 +387,7 @@ if __name__ == "__main__":
             score_info,
         )
 
-        if "config_path" in algo_config["selector"]:
-            algo_config["selector"].pop("config_path")
-        if "description" in algo_config:
-            algo_config.pop("description")
-        out_fn = f"{dataset_prefix}-{str(algo_config)}-{args.t}"
-        # avoid too long file name
-        out_fn = out_fn.replace(" ", "")
-        out_fn = out_fn.replace("'", "")
-        if len(out_fn) > 245:
-            out_fn = out_fn[:245] + "..."
+        out_fn = dataset_prefix
         out_path = f"{dir}/{out_fn}.jsonl"
 
         with open(out_path, "w", encoding="utf-8") as f:

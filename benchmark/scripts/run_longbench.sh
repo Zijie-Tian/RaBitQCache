@@ -1,35 +1,39 @@
 # longchat-v1.5-7b-32k
-MODEL=Meta-Llama-3.1-8B-Instruct
-MODELPATH=/mnt/user-ssd/your_user/rabitq/models/Llama-3.1-8B-Instruct  # e.g., Meta-Llama-3.1-8B-Instruct
+MODEL=${MODEL:-Meta-Llama-3.1-8B-Instruct}
+MODELPATH=${MODELPATH:-/mnt/data/tzj/models/Llama-3.1-8B-Instruct}
+BENCHMARK_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_DIR="$(cd "${BENCHMARK_DIR}/.." && pwd)"
 
-OUTPUT_DIR=results_longbench/$MODEL
-
-# Use HF load_dataset. Modify this if you want to use local data set.
-DATASET_PATH="./LongBench/data/data"
-
-CONFIG_PATH=LongBench/config/
-
-mkdir -p $OUTPUT_DIR
-
-# algo_cfg_path=./config_snapkv.json
-# algo_cfg_path=./config_quest_8192.json
-# algo_cfg_path=./config_ds_4096.json
-# algo_cfg_path=./config_quest_twi.json
 algo_cfg_path=$1
+if [ -z "$algo_cfg_path" ]; then
+    echo "Usage: bash scripts/run_longbench.sh <algo_config_path>"
+    exit 1
+fi
+
+algo_name=$(basename "$algo_cfg_path" .json)
+METHOD=${METHOD:-$algo_name}
+OUTPUT_DIR=${OUTPUT_DIR:-"${PROJECT_DIR}/benchmark_out/LongBench/$MODEL/$METHOD"}
+
+# Use local data if present; HuggingFace load_dataset fallback is handled in LongBench/pred.py.
+DATASET_PATH=${DATASET_PATH:-./LongBench/data/data}
+
+CONFIG_PATH=${CONFIG_PATH:-LongBench/config/}
+MAX_SAMPLES=${MAX_SAMPLES:-0}
+RESUME=${RESUME:-0}
+
+
+mkdir -p "$OUTPUT_DIR"
 
 # Whether enable LongBench-E benchmark
 enable_e=0
 
 #ignore: vcsum multifieldqa_zh lsht passage_retrieval_zh dureader samsum passage_count trec
 
-# datasets=('narrativeqa' 'qasper' 'multifieldqa_en' 'hotpotqa'
-#           '2wikimqa' 'musique' 'gov_report' 'qmsum' 'multi_news'
-#           'triviaqa' 'passage_retrieval_en' 'lcc' 'repobench-p')
-# datasets=('narrativeqa' 'qasper' 'multifieldqa_en' 'hotpotqa'
-#           '2wikimqa' 'musique' 'gov_report' 'qmsum' 'multi_news'
-#           'triviaqa'  'repobench-p')
-datasets=('passage_retrieval_en')
-
+if [ -n "$TASKS" ]; then
+  IFS=',' read -r -a datasets <<< "$TASKS"
+else
+  datasets=('passage_retrieval_en')
+fi
 
 dataset_e=('qasper' 'multifieldqa_en' 'hotpotqa' '2wikimqa' 'gov_report'
            'multi_news' 'trec' 'triviaqa' 'passage_count'
@@ -47,38 +51,73 @@ hour=$(date +"%H")
 minute=$(date +"%M")
 time="${month}${day}${hour}${minute}"
 
+expected_rows_for_task() {
+    local task_name=$1
+    local suffix=""
+    if [ "$enable_e" -ne 0 ]; then
+        suffix="_e"
+    fi
+    local data_file="${DATASET_PATH}/${task_name}${suffix}.jsonl"
+    if [ "$MAX_SAMPLES" -gt 0 ]; then
+        if [ -f "$data_file" ]; then
+            local data_rows
+            data_rows=$(wc -l < "$data_file")
+            if [ "$data_rows" -lt "$MAX_SAMPLES" ]; then
+                echo "$data_rows"
+            else
+                echo "$MAX_SAMPLES"
+            fi
+        else
+            echo "$MAX_SAMPLES"
+        fi
+    elif [ -f "$data_file" ]; then
+        wc -l < "$data_file"
+    else
+        echo 0
+    fi
+}
+
+pred_dir="$OUTPUT_DIR/pred"
+if [ "$enable_e" -ne 0 ]; then
+    pred_dir="$OUTPUT_DIR/pred_e"
+fi
+mkdir -p "$pred_dir"
+
+max_samples_args=()
+if [ "$MAX_SAMPLES" -gt 0 ]; then
+    max_samples_args=(--max-samples "$MAX_SAMPLES")
+fi
+
 for task in "${benchmark_dataset[@]}"
-# for task in "narrativeqa" "hotpotqa"
-# for task in "qasper" "hotpotqa" "gov_report" "passage_count"
-# for task in "triviaqa"
-# for task in "qasper"
-# for task in "triviaqa" "multifieldqa_en"
-# for task in "hotpotqa" "gov_report" "triviaqa" "narrativeqa" "multifieldqa_en"
-# for task in "gov_report"
-# for task in "hotpotqa" "gov_report" "triviaqa"
-# for task in "qasper" "narrativeqa" "multifieldqa_en" "hotpotqa" "triviaqa" "gov_report"
-# for task in "narrativeqa"
-# for task in "qmsum" "multi_news" "triviaqa" "passage_retrieval_en" "lcc" "repobench-p"
-# for task in "qmsum" "multi_news" "repobench-p"
 do
-    echo "Running $task:"
+    dataset_prefix="${task%%-*}"
+    out_path="${pred_dir}/${dataset_prefix}.jsonl"
+    expected_rows=$(expected_rows_for_task "$task")
+    actual_rows=0
+    if [ -f "$out_path" ]; then
+        actual_rows=$(wc -l < "$out_path")
+    fi
+
+    if [ "$RESUME" = "1" ] && [ "$expected_rows" -gt 0 ] && [ "$actual_rows" -eq "$expected_rows" ]; then
+        echo "[Skip] $task complete by row count (${actual_rows}/${expected_rows})"
+        continue
+    fi
+
+    echo "Running $task (expected_rows=${expected_rows}, existing_rows=${actual_rows}, resume=${RESUME}):"
     PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python -u LongBench/pred.py \
         --model $MODEL --model_path $MODELPATH --task $task \
         --algo-config-path $algo_cfg_path \
         --e $enable_e --t $time \
         --dataset-path $DATASET_PATH \
         --output-dir $OUTPUT_DIR \
-        --config-path $CONFIG_PATH
-    # for budget in 512 1024 2048 4096
-    # do
-    #     PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python -u ../LongBench/pred.py \
-    #         --model $MODEL --model_path $MODELPATH --task $task \
-    #         --algo $algo$budget \
-    #         --e $enable_e --t $time \
-    #         --dataset-path $DATASET_PATH \
-    #         --output-dir $OUTPUT_DIR \
-    #         --config-path $CONFIG_PATH
-    # done
+        --config-path $CONFIG_PATH \
+        "${max_samples_args[@]}"
+
+    actual_rows=$(wc -l < "$out_path")
+    if [ "$expected_rows" -gt 0 ] && [ "$actual_rows" -ne "$expected_rows" ]; then
+        echo "[Error] $task incomplete after run: ${actual_rows}/${expected_rows} rows at ${out_path}"
+        exit 1
+    fi
 done
 
 # python -u LongBench/eval.py --model $MODEL --e $enable_e --t $time --output-dir $OUTPUT_DIR
