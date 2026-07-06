@@ -420,6 +420,7 @@ log
 .DS_Store
 wandb
 output
+/outputs/
 
 # Data
 *.pkl
