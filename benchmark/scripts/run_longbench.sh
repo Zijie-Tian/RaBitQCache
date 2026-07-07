@@ -111,9 +111,13 @@ do
         --dataset-path $DATASET_PATH \
         --output-dir $OUTPUT_DIR \
         --config-path $CONFIG_PATH \
-        "${max_samples_args[@]}"
+        "${max_samples_args[@]}" || exit 1
 
-    actual_rows=$(wc -l < "$out_path")
+    if [ -f "$out_path" ]; then
+        actual_rows=$(wc -l < "$out_path")
+    else
+        actual_rows=0
+    fi
     if [ "$expected_rows" -gt 0 ] && [ "$actual_rows" -ne "$expected_rows" ]; then
         echo "[Error] $task incomplete after run: ${actual_rows}/${expected_rows} rows at ${out_path}"
         exit 1

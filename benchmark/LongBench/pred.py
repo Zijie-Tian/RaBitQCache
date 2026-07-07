@@ -37,6 +37,8 @@ def parse_args(args=None):
             "Mistral-7B-Instruct-v0.3",
             "Meta-Llama-3.1-8B-Instruct",
             "Meta-Llama-3.1-70B-Instruct",
+            "Llama-3.2-1B-Instruct",
+            "Llama-3.2-3B-Instruct",
         ],
     )
     parser.add_argument(

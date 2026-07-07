@@ -26,10 +26,13 @@ from flashinfer.jit import (
     FLASHINFER_CSRC_DIR,
 )
 
-from flashinfer.utils import (
-    get_cuda_stream,
-    register_custom_op,
-)
+from flashinfer.utils import register_custom_op
+
+try:
+    from flashinfer.utils import get_cuda_stream
+except ImportError:
+    def get_cuda_stream(device: torch.device) -> int:
+        return torch.cuda.current_stream(device).cuda_stream
 
 from .env import TWILIGHT_CSRC_DIR, TWILIGHT_INCLUDE_DIR
 

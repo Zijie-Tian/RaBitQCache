@@ -9,5 +9,7 @@
     "vicuna-v1.5-7b-16k": 15500,
     "Mistral-7B-Instruct-v0.3": 31500,
     "Meta-Llama-3.1-8B-Instruct": 31500,
-    "Meta-Llama-3.1-70B-Instruct": 31500
+    "Meta-Llama-3.1-70B-Instruct": 31500,
+    "Llama-3.2-1B-Instruct": 31500,
+    "Llama-3.2-3B-Instruct": 31500
 }
