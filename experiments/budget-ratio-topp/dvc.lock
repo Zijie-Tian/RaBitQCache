@@ -9,20 +9,26 @@ stages:
       md5: 9797e8ebda358d034ea27b08eec17a70.dir
       size: 922540
       nfiles: 13
+    - path: ../../outputs/budget-ratio-topp/2026-08-06-3090-topp-kv-ratio-r2
+      hash: md5
+      md5: 4ce60c06cd54d574b5773cbd477d3ab4.dir
+      size: 922575
+      nfiles: 13
     - path: export_metrics.py
       hash: md5
-      md5: ce906df608b11ade38503f6e19f14ca6
-      size: 6418
+      md5: f7276522cb826b6de91c3b0ef8cfaced
+      size: 6478
     - path: params.yaml
       hash: md5
-      md5: 729218fa27c736b348c48869871ec7de
-      size: 784
+      md5: a4d73e26c8db43718330d5a4c21645d8
+      size: 896
     params:
       params.yaml:
         head_ratio_json: head_ratio_hotpotqa_Llama-3.2-1B-Instruct_idx103.json
         hotpotqa_json: hotpotqa_llama32_1b.json
         narrativeqa_json: narrativeqa_llama32_1b.json
         primary_run_tag: 2026-08-05-3090-topp-kv-ratio
+        run_label: baseline
     outs:
     - path: metrics/head_ratio_hotpotqa.json
       hash: md5
@@ -38,5 +44,5 @@ stages:
       size: 1822
     - path: metrics/summary.json
       hash: md5
-      md5: b521e016a1e7057c8a031b6a2f0dadef
-      size: 828
+      md5: 1b726f3000e6fca208d906719c610248
+      size: 855
