@@ -241,6 +241,49 @@ Rules:
 Reference layout: `~/Code/lutdecoding.cpp` Kitty-style **`experiments/` + `outputs/`**.  
 **Difference from lutdecoding:** this repo does **not** use `docs/experiments/` for campaign narratives or results — everything experimental goes through DVC.
 
+### Mandatory: run experiments with `dvc exp`
+
+**All research experiments and parameter variants MUST be executed via `dvc exp run`.**  
+Do **not** treat ad-hoc shell/`python` invocations or lone `dvc repro` as the official experiment record.
+
+| Action | Required command |
+|---|---|
+| Run / re-run a product stage with params | `dvc exp run -n <name> -S <key>=<val> … experiments/<prod>/dvc.yaml:<stage>` |
+| List experiment versions | `dvc exp list` |
+| Compare multi-version results | `dvc exp show` / `dvc exp show --only-changed` |
+| Diff params or metrics between revs | `dvc params diff <revA> <revB>` · `dvc metrics diff <revA> <revB>` |
+| Metrics table (workspace / all commits) | `dvc metrics show` · `dvc metrics show -A` |
+
+**Hard requirements for agents and humans:**
+
+1. **SCM must stay on.** Keep `core.no_scm` false (`dvc config core.no_scm false`). `dvc exp` requires a Git repository.
+2. **Every intentional experiment gets a named exp.** Prefer `dvc exp run -n <short-name> …` so versions show up in `dvc exp list` / `dvc exp show`.
+3. **Parameter changes go through `-S`**, not silent hand-edits of `params.yaml` without an exp. Flat keys only in `params.yaml` (Hydra `-S` / `dvc exp -S` compatible).
+4. **Do not skip exp for “just one more run.”** Smoke debugging may use bare `python`, but any result that will be cited, compared, or retained must be produced (or re-exported) under `dvc exp run` so multi-version history is queryable.
+5. **After GPU/raw collection:** write bulk under `outputs/<name>/<RUN_TAG>/`, `dvc add` it, then **`dvc exp run`** the product’s `summarize` (or full pipeline) so metrics lock to that RUN_TAG.
+6. **Query before claiming.** When discussing results, load numbers via `dvc metrics show` / `dvc exp show` / `dvc metrics diff`, not from chat memory or `docs/`.
+
+Canonical pattern:
+
+```bash
+# From repo root (or cd into experiments/<name> and use dvc.yaml:stage)
+dvc exp run -n <exp-name> \
+  -S primary_run_tag=<RUN_TAG> \
+  -S run_label=<label> \
+  experiments/<name>/dvc.yaml:summarize
+
+dvc exp list
+dvc exp show --only-changed
+dvc metrics show experiments/<name>/metrics/summary.json
+```
+
+Anti-patterns for execution:
+
+- Running only `python measure_*.py` and declaring that the campaign result  
+- Updating `params.yaml` + `dvc repro` without `dvc exp run` when comparing variants  
+- Leaving `core.no_scm=true` (breaks `dvc exp`)  
+- Overwriting the same RUN_TAG bulk in place when protocol changed (use a new RUN_TAG + new exp)
+
 ### Three-layer contract (Git vs DVC)
 
 ```text
@@ -269,12 +312,13 @@ experiments/<name>/
 
 - Register live products in `experiments/catalog.yaml` (`name`, `role`, `path`, `outputs`, `primary_run_tag`; optional `readme` path under `experiments/` only).
 - Prefer few **live** products. Historical bulk stays as old RUN_TAGs under `outputs/`, not as `docs/` pages.
-- `dvc exp` pattern:
+- **Execution is always `dvc exp run`** (see § Mandatory: run experiments with `dvc exp` above). Example:
 
 ```bash
-dvc exp run \
-  -S experiments/<name>/params.yaml:<flat_key>=VAL \
-  experiments/<name>/dvc.yaml:<stage>
+dvc exp run -n <exp-name> \
+  -S primary_run_tag=<RUN_TAG> \
+  -S run_label=<label> \
+  experiments/<name>/dvc.yaml:summarize
 ```
 
 ### `outputs/<name>/<RUN_TAG>/` (bulk results)
@@ -339,12 +383,13 @@ When finishing a research run:
 
 1. Choose/update product under `experiments/` + `catalog.yaml`.  
 2. Write bulk under `outputs/<name>/<RUN_TAG>/`; `dvc add` that tree.  
-3. Export small metrics JSON into `experiments/<name>/metrics/` (`cache: false`); `dvc repro` if staged.  
-4. Update `experiments/<name>/README.md` (protocol + RUN_TAG) — **do not** create `docs/experiments/...`.  
-5. Commit **meta only** (code, dvc.yaml/lock, `*.dvc`, metrics) — not bulk blobs.  
-6. Do not leave durable claims only in chat, `benchmark_out/`, or `docs/`.
+3. **`dvc exp run -n <exp-name> -S primary_run_tag=<RUN_TAG> … experiments/<name>/dvc.yaml:<stage>`** — mandatory; this is how metrics and multi-version history are recorded.  
+4. Verify with `dvc exp list` / `dvc exp show` / `dvc metrics show`.  
+5. Update `experiments/<name>/README.md` (protocol + RUN_TAG) — **do not** create `docs/experiments/...`.  
+6. Commit **meta only** (code, dvc.yaml/lock, `*.dvc`, metrics) — not bulk blobs.  
+7. Do not leave durable claims only in chat, `benchmark_out/`, or `docs/`.
 
-When **citing** numbers: cite product name, RUN_TAG, commit, and `dvc metrics show` / metrics path — not a docs table.
+When **citing** numbers: cite product name, RUN_TAG / exp name, commit, and `dvc metrics show` / `dvc exp show` — not a docs table.
 
 ### Relation to existing RaBitQ tracks
 
@@ -358,6 +403,8 @@ When **citing** numbers: cite product name, RUN_TAG, commit, and `dvc metrics sh
 - Committing bulk under `docs/experiments/artifacts/`  
 - Treating `benchmark_out/` as permanent archive without DVC  
 - Hand-editing `*.dvc` / `dvc.lock` hashes  
+- Running research variants **without** `dvc exp run` (no multi-version trail)  
+- Setting `core.no_scm=true` (disables `dvc exp`)  
 
 ## Runtime/Tooling Preferences
 

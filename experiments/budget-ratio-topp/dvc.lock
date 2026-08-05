@@ -20,15 +20,15 @@ stages:
       size: 6478
     - path: params.yaml
       hash: md5
-      md5: a4d73e26c8db43718330d5a4c21645d8
-      size: 896
+      md5: 1a03228d95a8a5f378368c85bca25576
+      size: 891
     params:
       params.yaml:
         head_ratio_json: head_ratio_hotpotqa_Llama-3.2-1B-Instruct_idx103.json
         hotpotqa_json: hotpotqa_llama32_1b.json
         narrativeqa_json: narrativeqa_llama32_1b.json
-        primary_run_tag: 2026-08-05-3090-topp-kv-ratio
-        run_label: baseline
+        primary_run_tag: 2026-08-06-3090-topp-kv-ratio-r2
+        run_label: r2
     outs:
     - path: metrics/head_ratio_hotpotqa.json
       hash: md5
@@ -44,5 +44,5 @@ stages:
       size: 1822
     - path: metrics/summary.json
       hash: md5
-      md5: 1b726f3000e6fca208d906719c610248
+      md5: a8822d6e74c39fffb2f49a8ef2b094a4
       size: 855

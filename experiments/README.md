@@ -3,7 +3,9 @@
 **All experiment results are managed by DVC** under `experiments/` (metrics) and
 `outputs/` (bulk). Do **not** store results under `docs/` or `docs/experiments/`.
 
-See root `AGENTS.md` § Documentation Policy and § Experiment & DVC Policy.
+**Mandatory execution:** use **`dvc exp run`** for every research experiment /
+parameter variant (not bare `python` / `dvc repro` as the only record). See root
+`AGENTS.md` § **Mandatory: run experiments with `dvc exp`**.
 
 ## Live products
 

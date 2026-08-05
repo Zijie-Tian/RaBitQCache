@@ -48,15 +48,23 @@ outputs/budget-ratio-topp/              # bulk (DVC)
 
 ## Commands
 
-### Re-export metrics from frozen bulk
+**Mandatory:** use **`dvc exp run`** for any retained / comparable run (see root `AGENTS.md`).
+
+### Re-export metrics from frozen bulk (via dvc exp)
 
 ```bash
 cd experiments/budget-ratio-topp
-dvc repro summarize
-# or
-python3 export_metrics.py --exp-root . --outputs-root ../../outputs/budget-ratio-topp
+dvc exp run -n exp-baseline \
+  -S primary_run_tag=2026-08-05-3090-topp-kv-ratio \
+  -S run_label=baseline \
+  dvc.yaml:summarize
+
+dvc exp list
+dvc exp show --only-changed
 dvc metrics show metrics/summary.json
 ```
+
+Debug-only (not an official record): `dvc repro summarize` or direct `python3 export_metrics.py …`.
 
 ### Re-run measurement (new RUN_TAG — do not overwrite primary)
 

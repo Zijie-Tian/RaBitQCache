@@ -1,7 +1,7 @@
 {
   "campaign_id": "budget-ratio-topp",
-  "primary_run_tag": "2026-08-05-3090-topp-kv-ratio",
-  "run_label": "baseline",
+  "primary_run_tag": "2026-08-06-3090-topp-kv-ratio-r2",
+  "run_label": "r2",
   "model": "Llama-3.2-1B-Instruct",
   "track": "accuracy_reference",
   "hotpotqa_mean_ratio_pct_by_top_p": {
@@ -27,6 +27,6 @@
       "head_ratio_by_head_hotpotqa_Llama-3.2-1B-Instruct_idx103.png",
       "head_ratio_hist_hotpotqa_Llama-3.2-1B-Instruct_idx103.png"
     ],
-    "run_dir": "../../outputs/budget-ratio-topp/2026-08-05-3090-topp-kv-ratio"
+    "run_dir": "../../outputs/budget-ratio-topp/2026-08-06-3090-topp-kv-ratio-r2"
   }
 }
