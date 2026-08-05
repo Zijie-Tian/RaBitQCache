@@ -421,7 +421,11 @@ log
 .DS_Store
 wandb
 output
-/outputs/
+# DVC bulk under outputs/ — track only pointers and per-tree .gitignore
+/outputs/**
+!/outputs/**/
+!/outputs/**/*.dvc
+!/outputs/**/.gitignore
 
 # Data
 *.pkl

@@ -76,7 +76,10 @@ Important data model:
   - `vllm/v1/attention/backends/rabitq_flashinfer_ops.py`: custom FlashInfer decode variants.
   - `vllm/csrc/rabitq_int4_binary.cu`: CUDA scoring/top-p kernels.
   - `vllm/csrc/torch_bindings.cpp`: custom op registration.
-- `docs/`: durable project documentation. Promote reusable summaries, design notes, and decisions here; do not leave them only in `outputs/`.
+- `docs/`: durable **design** documentation only (code–paper mapping, architecture, decisions). **Never** store experiment results, metrics tables, pred dumps, or run logs here (including under `docs/experiments/`).
+- `experiments/`: DVC-managed research experiment products — code, `params.yaml`, `dvc.yaml`, small `metrics/*.json`, and the experiment `README.md` (protocol / how to run). Live catalog: `experiments/catalog.yaml`.
+- `outputs/`: DVC **bulk** run trees only (`outputs/<exp>/<RUN_TAG>/` + `*.dvc` pointers). All raw results (json/jsonl, figures, logs) live here under DVC.
+- `benchmark_out/`: local accuracy/pred scratch (gitignored). Promote stable campaigns into `experiments/` + `outputs/` via DVC; not the archive of record.
 
 ## Development Commands
 
@@ -193,10 +196,168 @@ Common footguns:
 
 ## Documentation Policy
 
-- Treat `outputs/` as a temporary scratch/export directory. It is git ignored and should not be the durable home for research results.
-- When an `outputs/` artifact contains reusable findings, summarize or reorganize it into `docs/` before considering the work complete.
-- Keep `docs/` curated: prefer concise design summaries, decision records, and verification notes over raw transcripts or unreviewed dumps.
-- If preserving provenance matters, include a short source/provenance section inside the docs page instead of committing the raw `outputs/` sidecar.
+Layered knowledge (Kitty / lutdecoding-style **DVC for all experiment results**):
+
+| Layer | Path | Role |
+|---|---|---|
+| **Design / mechanism** | `docs/**/*.md` | Stable design, code–paper mapping, invariants, known bugs. **No experiment results.** |
+| **DVC product (code + metrics)** | `experiments/<name>/` | Scripts, `params.yaml`, `dvc.yaml`, `dvc.lock`, `README.md` (protocol), `metrics/*.json` (`cache: false`). |
+| **DVC bulk (raw results)** | `outputs/<name>/<RUN_TAG>/` | Pred jsonl, full logs, figures, traces. Pointers: `*.dvc` only in Git. |
+| **Local scratch** | `benchmark_out/`, `/tmp` | Not archive of record. Promote into DVC or discard. |
+
+### Hard rule: results are DVC-only (not `docs/`)
+
+**All experiment results are managed exclusively by DVC.** Do **not** write them under `docs/` or `docs/experiments/`.
+
+Forbidden under `docs/` (including any `docs/experiments/` path):
+
+- Metrics tables, scoreboards, selected-ratio / budget numbers as “source of truth”
+- Pred dumps, jsonl, CSV of run outcomes, figure PNGs/PDFs of experiment results
+- Run logs, MANIFEST of a campaign, “thin docs” that re-host result tables
+
+Allowed under `docs/`:
+
+- Design notes, architecture, paper–code mapping, API/ops docs
+- Optional **one-line** pointers such as “see `experiments/budget-ratio-topp/` + `dvc metrics show`” when a design doc needs evidence — never paste the table
+
+Where results **must** live:
+
+| Result type | Location |
+|---|---|
+| Diffable summary numbers | `experiments/<name>/metrics/*.json` → `dvc metrics show` |
+| Raw / large artifacts | `outputs/<name>/<RUN_TAG>/` → `dvc add` / `dvc pull` |
+| How to run + gates + RUN_TAG identity | `experiments/<name>/README.md` + `params.yaml` |
+| Product registry | `experiments/catalog.yaml` |
+
+Rules:
+
+- Keep `docs/` curated for **design** only.
+- Architecture docs may **cite** a DVC product path / RUN_TAG; do not embed volatile result tables.
+- When a scratch run is worth keeping: add/update a DVC product under `experiments/` + bulk under `outputs/`. Never “finish” by writing `docs/experiments/...md` with numbers.
+- Never invent or hand-edit DVC content hashes (`md5` in `*.dvc` / `dvc.lock`).
+
+## Experiment & DVC Policy
+
+Reference layout: `~/Code/lutdecoding.cpp` Kitty-style **`experiments/` + `outputs/`**.  
+**Difference from lutdecoding:** this repo does **not** use `docs/experiments/` for campaign narratives or results — everything experimental goes through DVC.
+
+### Three-layer contract (Git vs DVC)
+
+```text
+Git  = code + meta (dvc.yaml, dvc.lock, *.dvc, params.yaml, metrics JSON, experiment README)
+DVC  = content-addressed bulk under outputs/ + pipeline runner
+```
+
+| Concern | Tool |
+|---|---|
+| Source, configs, experiment scripts, README | **Git** |
+| Large pred dumps, logs, figures, traces | **DVC** → `outputs/` |
+| Diffable summary numbers | **DVC metrics** → `experiments/<name>/metrics/*.json` (`cache: false`) |
+| Which bulk version is “current” | Git commit of `*.dvc` / `dvc.lock` + `dvc pull` |
+
+### `experiments/<name>/` (git-tracked product)
+
+```text
+experiments/<name>/
+  README.md       # how to run, gates, primary RUN_TAG, provenance (no big tables)
+  params.yaml     # flat keys only (Hydra -S / dvc exp -S friendly)
+  dvc.yaml        # stages; wdir is this directory
+  dvc.lock
+  *.py            # export_metrics, runners (small)
+  metrics/*.json  # small, metrics: cache:false  ← result summaries live here
+```
+
+- Register live products in `experiments/catalog.yaml` (`name`, `role`, `path`, `outputs`, `primary_run_tag`; optional `readme` path under `experiments/` only).
+- Prefer few **live** products. Historical bulk stays as old RUN_TAGs under `outputs/`, not as `docs/` pages.
+- `dvc exp` pattern:
+
+```bash
+dvc exp run \
+  -S experiments/<name>/params.yaml:<flat_key>=VAL \
+  experiments/<name>/dvc.yaml:<stage>
+```
+
+### `outputs/<name>/<RUN_TAG>/` (bulk results)
+
+```text
+outputs/<name>/<RUN_TAG>/     # bulk tree (gitignored content)
+outputs/<name>/<RUN_TAG>.dvc  # pointer committed to git
+```
+
+Gitignore contract (must match):
+
+```gitignore
+/outputs/**
+!/outputs/**/
+!/outputs/**/*.dvc
+!/outputs/**/.gitignore
+```
+
+Per-product `outputs/<name>/.gitignore` should allow pointers:
+
+```gitignore
+*
+!.gitignore
+!*.dvc
+```
+
+- **RUN_TAG** naming: `YYYY-MM-DD-<host-or-gpu>-<topic>` (e.g. `2026-08-05-3090-topp-kv-ratio`).
+- One RUN_TAG = one source/protocol identity. Protocol or code change ⇒ new RUN_TAG; do not overwrite the same tag.
+- `benchmark_out/` is convenience scratch for HF LongBench pred loops only; promote into `experiments/` + `outputs/` via DVC.
+
+### Status labels (in `experiments/<name>/README.md` or catalog notes)
+
+| Status | Meaning |
+|---|---|
+| `current` | Valid baseline for the stated commit/protocol only |
+| `legacy` | Older implementation/protocol; historical only |
+| `superseded` | Replaced by a linked newer RUN_TAG / product |
+| `incomplete` | Missing provenance/commands/artifacts; no strong claims |
+| `quarantine` | Mixed/unrecoverable identity; never a baseline |
+
+### Required provenance (every campaign)
+
+Record in `experiments/<name>/README.md` and/or RUN `MANIFEST` under `outputs/` (DVC bulk). Minimum:
+
+1. Goal / hypothesis and pass–fail gates  
+2. Status, time window, timezone  
+3. Source identity: full git commit, clean/dirty, dirty patch SHA if dirty  
+4. Runtime identity: env, torch/CUDA/transformers (or vLLM) versions  
+5. Hardware: GPU model, driver  
+6. Model & data: paths, dtype, dataset revision / sample ids, config JSON  
+7. **Actual** commands (no `...` / “same as above”)  
+8. Measurement protocol: warmup, reps, seeds, metric definitions  
+9. Correctness alongside performance (scores, HIT, ratio semantics)  
+10. DVC paths: `metrics/` + `outputs/.../<RUN_TAG>.dvc`  
+11. Limits: what the run does **not** support  
+
+Unknowns: `unknown` / `not recorded` / `unrecoverable` — never invent historical env from the current machine.
+
+### Agent workflow checklist
+
+When finishing a research run:
+
+1. Choose/update product under `experiments/` + `catalog.yaml`.  
+2. Write bulk under `outputs/<name>/<RUN_TAG>/`; `dvc add` that tree.  
+3. Export small metrics JSON into `experiments/<name>/metrics/` (`cache: false`); `dvc repro` if staged.  
+4. Update `experiments/<name>/README.md` (protocol + RUN_TAG) — **do not** create `docs/experiments/...`.  
+5. Commit **meta only** (code, dvc.yaml/lock, `*.dvc`, metrics) — not bulk blobs.  
+6. Do not leave durable claims only in chat, `benchmark_out/`, or `docs/`.
+
+When **citing** numbers: cite product name, RUN_TAG, commit, and `dvc metrics show` / metrics path — not a docs table.
+
+### Relation to existing RaBitQ tracks
+
+- **Accuracy / reference path** (`rabitqcache/`, `benchmark/`): map LongBench/RULER/GSM8K and budget-ratio runs to products under `experiments/` + bulk under `outputs/`.  
+- **Efficiency / vLLM path** (`RabitQCache-Efficiency/`): separate products (e.g. `efficiency-decode`); never mix accuracy and efficiency RUN_TAGs.  
+- **Design docs** (`docs/rabitqcache-*.md`): code–paper mapping and known bugs only; link `experiments/<name>/` for evidence.
+
+### Anti-patterns (do not do)
+
+- Writing experiment scoreboards or ratio tables into `docs/` or `docs/experiments/`  
+- Committing bulk under `docs/experiments/artifacts/`  
+- Treating `benchmark_out/` as permanent archive without DVC  
+- Hand-editing `*.dvc` / `dvc.lock` hashes  
 
 ## Runtime/Tooling Preferences
 

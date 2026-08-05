@@ -1,0 +1,12 @@
+# Live DVC experiment products (research).
+# Results: experiments/*/metrics + outputs/* (DVC only). No docs/experiments.
+version: 1
+live:
+  - name: budget-ratio-topp
+    role: primary
+    task: rabitq_selected_kv_ratio_vs_topp
+    path: experiments/budget-ratio-topp
+    outputs: outputs/budget-ratio-topp
+    primary_run_tag: 2026-08-05-3090-topp-kv-ratio
+    track: accuracy_reference  # rabitqcache/pyimpl, not vLLM
+    readme: experiments/budget-ratio-topp/README.md

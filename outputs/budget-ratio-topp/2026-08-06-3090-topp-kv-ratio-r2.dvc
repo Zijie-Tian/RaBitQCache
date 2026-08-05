@@ -1,0 +1,6 @@
+outs:
+- md5: 4ce60c06cd54d574b5773cbd477d3ab4.dir
+  size: 922575
+  nfiles: 13
+  hash: md5
+  path: 2026-08-06-3090-topp-kv-ratio-r2

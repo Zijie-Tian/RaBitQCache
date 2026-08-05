@@ -1,0 +1,35 @@
+# budget-ratio-topp — RaBitQ selected-KV ratio vs top_p (reference path)
+# dvc.yaml lives in experiment dir → default wdir is this directory.
+#
+# Bulk:  ../../outputs/budget-ratio-topp/<RUN_TAG>/
+# Metrics (Git): metrics/*.json  cache:false
+
+stages:
+  summarize:
+    cmd: >-
+      python3 export_metrics.py
+      --exp-root .
+      --outputs-root ../../outputs/budget-ratio-topp
+      --params params.yaml
+    params:
+      - params.yaml:
+          - primary_run_tag
+          - run_label
+          - hotpotqa_json
+          - narrativeqa_json
+          - head_ratio_json
+    deps:
+      - export_metrics.py
+      - params.yaml
+      # bulk product dir: switch primary_run_tag via dvc exp -S without editing deps
+      - ../../outputs/budget-ratio-topp/2026-08-05-3090-topp-kv-ratio
+      - ../../outputs/budget-ratio-topp/2026-08-06-3090-topp-kv-ratio-r2
+    metrics:
+      - metrics/summary.json:
+          cache: false
+      - metrics/hotpotqa.json:
+          cache: false
+      - metrics/narrativeqa.json:
+          cache: false
+      - metrics/head_ratio_hotpotqa.json:
+          cache: false

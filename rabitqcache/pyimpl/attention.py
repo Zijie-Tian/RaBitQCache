@@ -222,6 +222,13 @@ def attention_forward(
     if past_key_value is None and "past_key_values" in kwargs:
         past_key_value = kwargs.pop("past_key_values")
 
+    # Modern transformers (e.g. 4.57+) create a DynamicCache at the model level when
+    # use_cache=True, but do NOT forward the use_cache flag into decoder_layer /
+    # self_attn (see LlamaModel.forward). Treat a non-None cache object as
+    # "please update the cache", matching stock LlamaAttention behavior.
+    if past_key_value is not None:
+        use_cache = True
+
     # Extract cache_position if provided (needed for DynamicCache in modern transformers)
     cache_position = kwargs.pop("cache_position", None)
 

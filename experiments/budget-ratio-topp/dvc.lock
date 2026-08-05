@@ -1,0 +1,42 @@
+schema: '2.0'
+stages:
+  summarize:
+    cmd: python3 export_metrics.py --exp-root . --outputs-root 
+      ../../outputs/budget-ratio-topp --params params.yaml
+    deps:
+    - path: ../../outputs/budget-ratio-topp/2026-08-05-3090-topp-kv-ratio
+      hash: md5
+      md5: 9797e8ebda358d034ea27b08eec17a70.dir
+      size: 922540
+      nfiles: 13
+    - path: export_metrics.py
+      hash: md5
+      md5: ce906df608b11ade38503f6e19f14ca6
+      size: 6418
+    - path: params.yaml
+      hash: md5
+      md5: 729218fa27c736b348c48869871ec7de
+      size: 784
+    params:
+      params.yaml:
+        head_ratio_json: head_ratio_hotpotqa_Llama-3.2-1B-Instruct_idx103.json
+        hotpotqa_json: hotpotqa_llama32_1b.json
+        narrativeqa_json: narrativeqa_llama32_1b.json
+        primary_run_tag: 2026-08-05-3090-topp-kv-ratio
+    outs:
+    - path: metrics/head_ratio_hotpotqa.json
+      hash: md5
+      md5: dccfb7e3a0ffec6188fe0943ac6ea2e6
+      size: 1727
+    - path: metrics/hotpotqa.json
+      hash: md5
+      md5: b4be53cc297b079eee82c81541ea9088
+      size: 1820
+    - path: metrics/narrativeqa.json
+      hash: md5
+      md5: 0233be922e5536c212e38018605bbdc1
+      size: 1822
+    - path: metrics/summary.json
+      hash: md5
+      md5: b521e016a1e7057c8a031b6a2f0dadef
+      size: 828
