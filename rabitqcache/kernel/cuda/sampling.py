@@ -19,28 +19,46 @@ from typing import Tuple, Union, Optional
 
 import torch
 
-from flashinfer.jit import (
-    has_prebuilt_ops,
-    load_cuda_ops,
-    FLASHINFER_INCLUDE_DIR,
-    FLASHINFER_CSRC_DIR,
-)
-
-from flashinfer.utils import (
-    get_cuda_stream,
-    register_custom_op,
-)
-
 from .env import TWILIGHT_CSRC_DIR, TWILIGHT_INCLUDE_DIR
 
 
 _sampling_module = None
 
 
+def _top_p_return_mask_fallback(
+    probs: torch.Tensor,
+    top_p: Union[torch.Tensor, float],
+) -> torch.Tensor:
+    top_p_val = float(top_p.item()) if isinstance(top_p, torch.Tensor) else float(top_p)
+    if probs.is_cuda:
+        try:
+            from vllm import _custom_ops as ops
+            return ops.top_p_mask(probs.float().contiguous(), top_p_val)
+        except Exception:
+            pass
+    sorted_probs, sorted_indices = torch.sort(probs.float(), dim=-1, descending=True)
+    cumsum_probs = torch.cumsum(sorted_probs, dim=-1)
+    top_p_mask = cumsum_probs <= top_p_val
+    top_p_mask[..., 0] = True
+    mask = torch.zeros_like(probs, dtype=torch.bool)
+    mask.scatter_(dim=-1, index=sorted_indices, src=top_p_mask)
+    return mask
+
+
 def get_sampling_module():
 
     global _sampling_module
     if _sampling_module is None:
+        from flashinfer.jit import (
+            has_prebuilt_ops,
+            load_cuda_ops,
+            FLASHINFER_INCLUDE_DIR,
+            FLASHINFER_CSRC_DIR,
+        )
+        from flashinfer.utils import (
+            get_cuda_stream,
+            register_custom_op,
+        )
         if has_prebuilt_ops:
             from . import _kernels
 
@@ -119,15 +137,21 @@ def top_p_fp16_return_mask(
     probs: torch.Tensor,
     top_p: Union[torch.Tensor, float],
 ) -> torch.Tensor:
-    return get_sampling_module().top_p_fp16_return_mask(
-        probs, *_to_tensor_scalar_tuple(top_p)
-    )
+    try:
+        return get_sampling_module().top_p_fp16_return_mask(
+            probs, *_to_tensor_scalar_tuple(top_p)
+        )
+    except ImportError:
+        return _top_p_return_mask_fallback(probs, top_p)
 
 
 def top_p_fp32_return_mask(
     probs: torch.Tensor,
     top_p: Union[torch.Tensor, float],
 ) -> torch.Tensor:
-    return get_sampling_module().top_p_fp32_return_mask(
-        probs, *_to_tensor_scalar_tuple(top_p)
-    )
+    try:
+        return get_sampling_module().top_p_fp32_return_mask(
+            probs, *_to_tensor_scalar_tuple(top_p)
+        )
+    except ImportError:
+        return _top_p_return_mask_fallback(probs, top_p)

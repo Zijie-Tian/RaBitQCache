@@ -3088,7 +3088,10 @@ def import_pynvml():
     After all the troubles, we decide to copy the official `pynvml`
     module to our codebase, and use it directly.
     """
-    import vllm.third_party.pynvml as pynvml
+    try:
+        import vllm.third_party.pynvml as pynvml
+    except ModuleNotFoundError:
+        import pynvml
     return pynvml
 
 
